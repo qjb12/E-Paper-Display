@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#dfe3e2">
+  <title>Photo Frame</title>
+  <style>
+    :root { color-scheme: light; --wall: #dfe3e2; --ink: #171a1a; --soft: #525a59; --action: #174f7a; --error: #9b2415; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0 auto; max-width: 60rem; padding: 1.25rem 1rem 3rem; background: var(--wall); color: var(--ink); font: 1rem/1.45 system-ui, sans-serif; }
+    h1, h2 { margin: 0; line-height: 1.2; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.1rem; }
+    p { margin: 0; }
+    img { display: block; width: 100%; aspect-ratio: 3 / 5; object-fit: contain; background: #fff; }
+    button, input { font: inherit; }
+    button, .pick { cursor: pointer; touch-action: manipulation; }
+    :focus-visible, .file:focus-visible + .pick { outline: 3px solid var(--action); outline-offset: 3px; }
+
+    .now { display: grid; justify-items: center; gap: .9rem; margin: 1.25rem 0 1.5rem; }
+    .frame { width: min(62vw, 17rem); padding: .7rem; background: var(--ink); border-radius: 4px; box-shadow: 0 10px 22px rgb(23 26 26 / .28); }
+    .blank { display: grid; place-items: center; aspect-ratio: 3 / 5; padding: 1rem; background: #fff; color: var(--soft); text-align: center; }
+    .drawing .frame img { animation: draw 1.4s ease-in-out infinite alternate; }
+    @keyframes draw { from { opacity: 1; } to { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) { .drawing .frame img { animation: none; opacity: .6; } }
+    #status { color: var(--soft); text-align: center; }
+    .error { margin-top: 1rem; padding: .75rem 1rem; border-radius: 6px; background: #fff; color: var(--error); }
+
+    .file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .primary { display: block; width: 100%; min-height: 3rem; padding: .7rem 1rem; border: 0; border-radius: 8px; background: var(--action); color: #fff; font-weight: 600; text-align: center; }
+    .plain { min-height: 3rem; padding: 0 1rem; border: 0; background: none; color: var(--action); font-weight: 600; }
+    .details { display: grid; gap: 1rem; margin-top: 1rem; padding: 1rem; border-radius: 8px; background: #fff; }
+    .chosen-photo { width: auto; max-width: 100%; max-height: 14rem; aspect-ratio: auto; margin: 0 auto; }
+    .caption { display: grid; gap: .3rem; }
+    .caption input { width: 100%; min-height: 2.75rem; padding: .5rem .7rem; border: 1px solid #7b8483; border-radius: 6px; }
+    .check { display: flex; align-items: center; gap: .6rem; min-height: 2rem; }
+    .check input { width: 1.25rem; height: 1.25rem; accent-color: var(--action); }
+    .actions { display: flex; gap: .5rem; }
+    .hint { margin-top: .75rem; color: var(--soft); font-size: .9rem; }
+    .hint a { color: var(--action); }
+
+    .photos { margin-top: 2rem; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: .8rem; }
+    .grid button { padding: 0; border: 0; background: none; border-radius: 2px; box-shadow: 0 1px 4px rgb(23 26 26 / .25); }
+    .grid button[aria-pressed="true"] { outline: 4px solid var(--ink); outline-offset: 0; }
+    .grid button[aria-pressed="true"]:focus-visible { outline-color: var(--action); }
+    .busy { pointer-events: none; }
+    .busy .grid, .busy .add { opacity: .5; }
+
+    @media (min-width: 46rem) {
+      main { display: grid; grid-template-columns: 18rem 1fr; column-gap: 3rem; align-items: start; }
+      .now { position: sticky; top: 1.5rem; }
+      .frame { width: 100%; }
+      .side { margin-top: 1.25rem; }
+      .grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Photo Frame</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  <main>
+    <section class="now" aria-label="On the frame">
+      <div class="frame">
+        <img id="current" alt="The photo on the frame" {% if current %}src="{{ url_for('photo', name=current) }}"{% else %}hidden{% endif %}>
+        {% if not current %}<p class="blank" id="blank">Nothing picked yet</p>{% endif %}
+      </div>
+      <p id="status" role="status">{{ "On the frame now" if current else "Tap a photo to show it" }}</p>
+    </section>
+
+    <div class="side">
+      <form class="add" id="add" method="post" action="/upload" enctype="multipart/form-data">
+        <input class="file" id="file" type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
+        <label class="primary pick" id="pick" for="file">Add a photo</label>
+        <div class="details" id="details">
+          <img class="chosen-photo" id="chosen" alt="The photo you chose" hidden>
+          <label class="caption">Caption (optional)
+            <input type="text" name="caption" maxlength="{{ caption_length }}" autocomplete="off">
+          </label>
+          <label class="check"><input type="checkbox" name="show" value="1" checked> Show it on the frame now</label>
+          <div class="actions">
+            <button class="primary">Save photo</button>
+            <button class="plain" type="reset">Cancel</button>
+          </div>
+        </div>
+        {% if site_url != "/" %}
+        <p class="hint">If your phone won't let you choose a photo, open <a href="{{ site_url }}">{{ site_url.rstrip("/") }}</a> in Safari or Chrome.</p>
+        {% endif %}
+      </form>
+
+      <section class="photos">
+        <h2>Photos</h2>
+        <form class="grid" id="grid" method="post" action="/display">
+          {% for name in photos %}
+          <button name="photo" value="{{ name }}" aria-pressed="{{ 'true' if name == current else 'false' }}">
+            <img src="{{ url_for('photo', name=name) }}" alt="Show photo {{ loop.index }}" loading="lazy">
+          </button>
+          {% else %}
+          <p>No photos yet. Add one to get started.</p>
+          {% endfor %}
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const chosen = $("chosen");
+
+    function showDetails(file) {
+      URL.revokeObjectURL(chosen.src);
+      $("details").hidden = !file;
+      $("pick").hidden = Boolean(file);
+      chosen.hidden = !file;
+      if (file) chosen.src = URL.createObjectURL(file);
+      else chosen.removeAttribute("src");
+    }
+
+    function busy(message, src) {
+      document.body.classList.add("busy");
+      $("status").textContent = message;
+      if (!src) return;
+      document.body.classList.add("drawing");
+      $("current").src = src;
+      $("current").hidden = false;
+      $("blank")?.remove();
+      document.querySelector(".now").scrollIntoView({ block: "center" });
+    }
+
+    $("file").addEventListener("change", () => showDetails($("file").files[0]));
+    $("add").addEventListener("reset", () => showDetails(null));
+    $("add").addEventListener("submit", () => {
+      const show = $("add").elements.show.checked;
+      busy(show ? "Saving and drawing. This takes a few seconds." : "Saving your photo", show && chosen.src);
+    });
+    $("grid").addEventListener("submit", (event) => {
+      busy("Drawing. This takes a few seconds.", event.submitter.querySelector("img").src);
+    });
+    // Start fresh if the browser restores this page from its cache.
+    addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
+
+    showDetails($("file").files[0]);
+  </script>
+</body>
+</html>

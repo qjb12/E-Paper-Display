@@ -1,0 +1,17 @@
+# Personal photos (the .gitkeep files keep the empty folders in the repo)
+/photos/*
+/prepare/originals/*
+/prepare/processed/*
+!.gitkeep
+
+# Written by the app
+/current.txt
+/preview.png
+
+# Full Waveshare repo; the driver files in use are in waveshare_epd/
+/e-Paper/
+
+__pycache__/
+.venv/
+venv/
+*:Zone.Identifier

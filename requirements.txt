@@ -1,0 +1,4 @@
+# The Pi gets these from apt (see pi.sh); this list is for a computer.
+Flask
+Pillow
+numpy
